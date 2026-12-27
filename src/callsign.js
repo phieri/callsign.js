@@ -221,6 +221,14 @@ const PARTS_REGEX = /^([A-Z\d]{1,3})(\d)([A-Z]{1,3})(\/(?:\d|P|M|MM|AM|QRP))?$/;
 const DEFAULT_CSS_PATH = 'callsign.css';
 
 /** @constant */
+const REVERSE_PREFIX_MAP = new Map();
+for (const [iso, prefixes] of PREFIX_TABLE) {
+  for (const prefix of prefixes) {
+    REVERSE_PREFIX_MAP.set(prefix, iso);
+  }
+}
+
+/** @constant */
 const SKIPPED_TEXT_NODE_TAGS = new Set([
   'SCRIPT', 'STYLE', 'CALL-SIGN', 'CODE', 'PRE', 'TEXTAREA', 'SELECT',
   'OPTION', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'MATH'
@@ -251,7 +259,7 @@ function getScriptElement() {
 }
 
 /**
- * Reads a boolean dataset attribute, defaulting to the provided fallback.
+ * Returns whether an attribute represents an enabled boolean value.
  * @param {DOMStringMap} dataset The dataset to read from.
  * @param {string} key The dataset key to read.
  * @param {boolean} fallback The default value.
@@ -259,10 +267,7 @@ function getScriptElement() {
  */
 function getBooleanConfigValue(dataset, key, fallback) {
   const value = dataset[key];
-  if (typeof value !== 'string') {
-    return fallback;
-  }
-  return value === 'true';
+  return typeof value === 'string' ? value === 'true' : fallback;
 }
 
 /**
@@ -399,6 +404,18 @@ class Callsign extends HTMLElement {
       return;
     }
 
+    const wrapper = this.createWrapper(parsedCallsign, configuration);
+    const linkElement = this.createStylesheetElement(configuration.cssPath);
+    this.shadowRoot.replaceChildren(linkElement, wrapper);
+  }
+
+  /**
+   * Creates the styled call-sign wrapper.
+   * @param {{raw: string, prefix: string, digit: string, suffix: string, portable: string}} parsedCallsign
+   * @param {Object} configuration
+   * @returns {HTMLSpanElement}
+   */
+  createWrapper(parsedCallsign, configuration) {
     const wrapper = document.createElement('span');
     wrapper.classList.add('cs-wrapper');
     if (configuration.monospace) {
@@ -406,10 +423,7 @@ class Callsign extends HTMLElement {
     }
 
     if (configuration.phonetic) {
-      const phonetic = parsedCallsign.raw
-        .split('/')
-        .map((part) => Callsign.getPhonetics(part))
-        .join(' Slash ');
+      const phonetic = this.getPhoneticLabel(parsedCallsign.raw);
       wrapper.setAttribute('role', 'img');
       wrapper.setAttribute('aria-label', phonetic);
       wrapper.setAttribute('title', phonetic);
@@ -437,10 +451,31 @@ class Callsign extends HTMLElement {
       wrapper.appendChild(partElement);
     }
 
+    return wrapper;
+  }
+
+  /**
+   * Creates the shadow-DOM stylesheet link.
+   * @param {string} cssPath
+   * @returns {HTMLLinkElement}
+   */
+  createStylesheetElement(cssPath) {
     const linkElement = document.createElement('link');
     linkElement.setAttribute('rel', 'stylesheet');
-    linkElement.setAttribute('href', configuration.cssPath);
-    this.shadowRoot.replaceChildren(linkElement, wrapper);
+    linkElement.setAttribute('href', cssPath);
+    return linkElement;
+  }
+
+  /**
+   * Builds the accessible phonetic label, including portable separators.
+   * @param {string} raw
+   * @returns {string}
+   */
+  getPhoneticLabel(raw) {
+    return raw
+      .split('/')
+      .map((part) => Callsign.getPhonetics(part))
+      .join(' Slash ');
   }
 
   /**
@@ -487,7 +522,7 @@ class Callsign extends HTMLElement {
    * @returns {boolean}
    */
   static isValidPrefix(prefix) {
-    return Callsign._reversePrefixMap.has(prefix);
+    return REVERSE_PREFIX_MAP.has(prefix);
   }
 
   /**
@@ -497,7 +532,7 @@ class Callsign extends HTMLElement {
    */
   static getCountry(prefix) {
     for (let length = prefix.length; length > 0; length--) {
-      const iso = Callsign._reversePrefixMap.get(prefix.slice(0, length));
+      const iso = REVERSE_PREFIX_MAP.get(prefix.slice(0, length));
       if (iso) {
         return iso;
       }
@@ -583,14 +618,6 @@ function buildFragmentWithCallsigns(text, matches) {
     fragment.appendChild(document.createTextNode(text.substring(lastIndex)));
   }
   return fragment;
-}
-
-// Build reverse prefix→ISO map for O(1) lookups
-Callsign._reversePrefixMap = new Map();
-for (const [iso, prefixes] of PREFIX_TABLE) {
-  for (const prefix of prefixes) {
-    Callsign._reversePrefixMap.set(prefix, iso);
-  }
 }
 
 /**

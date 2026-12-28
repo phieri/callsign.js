@@ -308,12 +308,13 @@ function sanitizeCssPath(value) {
  * @returns {{raw: string, prefix: string, digit: string, suffix: string, portable: string}|null}
  */
 function parseCallsign(text) {
-  const trimmedText = (text || '').trim().toUpperCase();
-  if (!trimmedText) {
+  const trimmedText = (text || '').trim();
+  // Reject non-ASCII characters before uppercasing, which can change them into ASCII letters.
+  if (!trimmedText || /[^A-Za-z0-9/]/.test(trimmedText)) {
     return null;
   }
 
-  const match = trimmedText.match(PARTS_REGEX);
+  const match = trimmedText.toUpperCase().match(PARTS_REGEX);
   if (!match) {
     return null;
   }

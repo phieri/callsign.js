@@ -29,7 +29,7 @@ These are the commands the repository uses in CI. The repo does not have a separ
 
 ### CI status and real expectations
 The project is validated with GitHub Actions in `.github/workflows/ci.yml`:
-- Node.js 24 is used in CI
+- Node.js 26 is used in CI
 - `npm install` runs first
 - `npm run lint` runs second
 - `npm test` runs third

@@ -69,6 +69,17 @@
   margin-top: 2rem;
 }
 
+@media (min-width: 769px) {
+  .hero {
+    padding: 2rem 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .header-links {
+    margin-top: 1rem;
+  }
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;

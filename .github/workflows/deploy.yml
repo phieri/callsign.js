@@ -25,9 +25,17 @@ jobs:
         uses: actions/checkout@v7
       
       - name: Prepare deployment directory
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           cp src/callsign.js docs/
           cp src/callsign.css docs/
+          PICO_TAG=$(gh api repos/picocss/pico/releases/latest --jq '.tag_name')
+          gh api "repos/picocss/pico/zipball/${PICO_TAG}" > pico.zip
+          unzip -q pico.zip -d pico
+          PICO_CSS=$(find pico -type f -path '*/css/pico.classless.min.css' -print -quit)
+          test -n "$PICO_CSS"
+          cp "$PICO_CSS" docs/pico.classless.min.css
       
       - name: Setup Pages
         uses: actions/configure-pages@v6

@@ -39,6 +39,19 @@ Prefix matching is a heuristic, not proof that a station is licensed. The bundle
 
 Elements created with `document.createElement('call-sign')` render when inserted and update when their text changes. Auto-search runs once on DOM readiness; after adding new untagged content, call `window.Callsign.searchCallsigns()` again. Repeated searches do not nest or duplicate tags. Options are read once from the script and are not reactive.
 
+## JavaScript API
+The library exposes `window.Callsign` as a public utility class:
+
+| Method | Description |
+| ------ | ----------- |
+| `Callsign.getPhonetics(text)` | Expands supported letters and digits using the NATO-style phonetic table. |
+| `Callsign.getFlag(isoCode)` | Converts an ISO 3166-1 alpha-2 code to a regional-indicator emoji. |
+| `Callsign.isValidPrefix(prefix)` | Reports whether a prefix exists in the bundled allocation map. |
+| `Callsign.getCountry(prefix)` | Resolves the most specific country code for a prefix and optional area digit. |
+| `Callsign.searchCallsigns()` | Searches the configured scope for valid untagged call signs. Safe to call again after adding content. |
+
+The custom `<call-sign>` element is also registered as `call-sign`. It reparses and rerenders when its text content changes, and exposes one shadow-DOM wrapper with the stylesheet link.
+
 ## Customization
 You can customize the appearance by overriding the CSS custom properties on the `<call-sign>` host element. These values flow into the shadow DOM that wraps each rendered call sign:
 ```css
@@ -70,6 +83,8 @@ The current suite covers the library's core behavior in browser-like conditions:
 - country prefix lookups and flag generation
 - phonetic expansion
 - auto-detection of untagged call signs in text content
+- configuration, safe selectors, protected ancestors, and repeated searches
+- custom-element rendering and shadow-DOM updates
 
 The test files are located in the `tests/` directory.
 

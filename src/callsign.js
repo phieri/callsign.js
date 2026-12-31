@@ -244,73 +244,43 @@ const DEFAULT_CONFIG = {
   cssPath: DEFAULT_CSS_PATH
 };
 
-// Cache script element and configuration
+// Cache script metadata and read configuration only once.
 let scriptElement = document.currentScript;
 let config = null;
 
-/**
- * Gets the script element and caches it.
- * @returns {HTMLScriptElement|null}
- */
 function getScriptElement() {
-  if (!scriptElement) {
-    scriptElement = document.getElementById('callsign-js');
-  }
+  scriptElement ||= document.getElementById('callsign-js');
   return scriptElement;
 }
 
-/**
- * Returns whether an attribute represents an enabled boolean value.
- * @param {DOMStringMap} dataset The dataset to read from.
- * @param {string} key The dataset key to read.
- * @param {boolean} fallback The default value.
- * @returns {boolean}
- */
 function getBooleanConfigValue(dataset, key, fallback) {
   const value = dataset[key];
   return typeof value === 'string' ? value === 'true' : fallback;
 }
 
-/**
- * Normalizes a CSS path so only safe values are used.
- * @param {string|undefined} value The configured stylesheet path.
- * @returns {string}
- */
 function sanitizeCssPath(value) {
   const script = getScriptElement();
   const fallback = script?.src
     ? new URL(DEFAULT_CSS_PATH, script.src).href
     : DEFAULT_CSS_PATH;
-  if (typeof value !== 'string') {
-    return fallback;
-  }
-
-  const trimmedValue = value.trim();
-  if (!trimmedValue) {
+  if (typeof value !== 'string' || !value.trim()) {
     return fallback;
   }
 
   try {
-    const cssUrl = new URL(trimmedValue, document.baseURI);
-    if (!['http:', 'https:'].includes(cssUrl.protocol) ||
-        cssUrl.origin !== window.location.origin ||
-        cssUrl.username || cssUrl.password) {
-      return fallback;
-    }
-    return cssUrl.href;
+    const cssUrl = new URL(value.trim(), document.baseURI);
+    const isSafeOrigin = ['http:', 'https:'].includes(cssUrl.protocol) &&
+      cssUrl.origin === window.location.origin &&
+      !cssUrl.username &&
+      !cssUrl.password;
+    return isSafeOrigin ? cssUrl.href : fallback;
   } catch {
     return fallback;
   }
 }
 
-/**
- * Parses a call sign into its structural parts.
- * @param {string} text The text to parse.
- * @returns {{raw: string, prefix: string, digit: string, suffix: string, portable: string}|null}
- */
 function parseCallsign(text) {
   const trimmedText = (text || '').trim();
-  // Reject non-ASCII characters before uppercasing, which can change them into ASCII letters.
   if (!trimmedText || /[^A-Za-z0-9/]/.test(trimmedText)) {
     return null;
   }
@@ -329,50 +299,68 @@ function parseCallsign(text) {
   };
 }
 
-/**
- * Determines whether a text node should be skipped during auto-detection.
- * @param {Text} node The text node to inspect.
- * @returns {boolean}
- */
 function shouldSkipTextNode(node) {
   let parent = node.parentElement;
-  if (!parent) {
-    return true;
-  }
   while (parent) {
-    if (SKIPPED_TEXT_NODE_TAGS.has(parent.tagName.toUpperCase()) ||
-        (parent.hasAttribute('contenteditable') &&
-         parent.getAttribute('contenteditable').toLowerCase() !== 'false')) {
+    const tagName = parent.tagName.toUpperCase();
+    const isProtectedTag = SKIPPED_TEXT_NODE_TAGS.has(tagName);
+    const isEditable = parent.hasAttribute('contenteditable') &&
+      parent.getAttribute('contenteditable').toLowerCase() !== 'false';
+    if (isProtectedTag || isEditable) {
       return true;
     }
     parent = parent.parentElement;
   }
-  return false;
+  return !node.parentElement;
 }
 
-/**
- * Gets configuration from script element dataset.
- * @returns {Object}
- */
 function getConfig() {
-  if (!config) {
-    const script = getScriptElement();
-    if (!script) {
-      config = { ...DEFAULT_CONFIG };
-      return config;
-    }
-
-    const { dataset } = script;
-    config = {
-      flag: getBooleanConfigValue(dataset, 'flag', DEFAULT_CONFIG.flag),
-      monospace: getBooleanConfigValue(dataset, 'monospace', DEFAULT_CONFIG.monospace),
-      phonetic: getBooleanConfigValue(dataset, 'phonetic', DEFAULT_CONFIG.phonetic),
-      search: getBooleanConfigValue(dataset, 'search', DEFAULT_CONFIG.search),
-      searchSelector: dataset.searchSelector ?? DEFAULT_CONFIG.searchSelector,
-      cssPath: sanitizeCssPath(dataset.cssPath)
-    };
+  if (config) {
+    return config;
   }
-  return config;
+
+  const script = getScriptElement();
+  if (!script) {
+    return (config = { ...DEFAULT_CONFIG });
+  }
+
+  const { dataset } = script;
+  return (config = {
+    flag: getBooleanConfigValue(dataset, 'flag', DEFAULT_CONFIG.flag),
+    monospace: getBooleanConfigValue(dataset, 'monospace', DEFAULT_CONFIG.monospace),
+    phonetic: getBooleanConfigValue(dataset, 'phonetic', DEFAULT_CONFIG.phonetic),
+    search: getBooleanConfigValue(dataset, 'search', DEFAULT_CONFIG.search),
+    searchSelector: dataset.searchSelector ?? DEFAULT_CONFIG.searchSelector,
+    cssPath: sanitizeCssPath(dataset.cssPath)
+  });
+}
+
+function getCountry(prefix) {
+  for (let length = prefix.length; length > 0; length--) {
+    const iso = REVERSE_PREFIX_MAP.get(prefix.slice(0, length));
+    if (iso) {
+      return iso;
+    }
+  }
+  return undefined;
+}
+
+function getFlag(code) {
+  return String.fromCodePoint(...[...code].map((letter) => letter.charCodeAt(0) + 127397));
+}
+
+function getPhonetics(text) {
+  return Array.from(text.toUpperCase())
+    .map((character) => PHONETIC_TABLE.get(character))
+    .filter(Boolean)
+    .join(' ');
+}
+
+function createTextSpan(className, text) {
+  const element = document.createElement('span');
+  element.className = className;
+  element.textContent = text;
+  return element;
 }
 
 /**
@@ -421,9 +409,7 @@ class Callsign extends HTMLElement {
   createWrapper(parsedCallsign, configuration) {
     const wrapper = document.createElement('span');
     wrapper.classList.add('cs-wrapper');
-    if (configuration.monospace) {
-      wrapper.classList.add('monospace');
-    }
+    wrapper.classList.toggle('monospace', configuration.monospace);
 
     if (configuration.phonetic) {
       const phonetic = this.getPhoneticLabel(parsedCallsign.raw);
@@ -439,15 +425,13 @@ class Callsign extends HTMLElement {
       }
     }
 
-    const parts = [
-      ['prefix', parsedCallsign.prefix],
-      ['digit', parsedCallsign.digit],
-      ['suffix', parsedCallsign.suffix + parsedCallsign.portable]
-    ];
-    for (const [key, value] of parts) {
-      const partElement = document.createElement('span');
-      partElement.textContent = value;
-      partElement.className = `cs-${key}`;
+    const parts = {
+      'cs-prefix': parsedCallsign.prefix,
+      'cs-digit': parsedCallsign.digit,
+      'cs-suffix': parsedCallsign.suffix + parsedCallsign.portable
+    };
+    for (const [className, text] of Object.entries(parts)) {
+      const partElement = createTextSpan(className, text);
       if (configuration.phonetic) {
         partElement.setAttribute('aria-hidden', 'true');
       }
@@ -477,7 +461,7 @@ class Callsign extends HTMLElement {
   getPhoneticLabel(raw) {
     return raw
       .split('/')
-      .map((part) => Callsign.getPhonetics(part))
+      .map((part) => getPhonetics(part))
       .join(' Slash ');
   }
 
@@ -487,13 +471,13 @@ class Callsign extends HTMLElement {
    * @returns {HTMLSpanElement|null}
    */
   createFlagElement(prefix) {
-    const iso = Callsign.getCountry(prefix);
+    const iso = getCountry(prefix);
     if (iso) {
       const flagElement = document.createElement('span');
       flagElement.className = 'cs-flag';
       flagElement.title = iso;
       flagElement.setAttribute('aria-hidden', 'true');
-      flagElement.textContent = Callsign.getFlag(iso);
+      flagElement.textContent = getFlag(iso);
       return flagElement;
     }
     return null;
@@ -505,7 +489,7 @@ class Callsign extends HTMLElement {
    * @returns {string}
    */
   static getFlag(code) {
-    return String.fromCodePoint(...[...code].map((letter) => letter.charCodeAt() + 127397));
+    return getFlag(code);
   }
 
   /**
@@ -513,10 +497,7 @@ class Callsign extends HTMLElement {
    * @returns {string}
    */
   static getPhonetics(letters) {
-    return Array.from(letters.toUpperCase())
-      .map((letter) => PHONETIC_TABLE.get(letter))
-      .filter(Boolean)
-      .join(' ');
+    return getPhonetics(letters);
   }
 
   /**
@@ -534,12 +515,7 @@ class Callsign extends HTMLElement {
    * @returns {string|undefined}
    */
   static getCountry(prefix) {
-    for (let length = prefix.length; length > 0; length--) {
-      const iso = REVERSE_PREFIX_MAP.get(prefix.slice(0, length));
-      if (iso) {
-        return iso;
-      }
-    }
+    return getCountry(prefix);
   }
 
   /**
@@ -620,7 +596,7 @@ class Callsign extends HTMLElement {
     while ((match = regex.exec(text)) !== null) {
       const callsign = match[1];
       const parsedCallsign = parseCallsign(callsign);
-      if (parsedCallsign && Callsign.getCountry(parsedCallsign.prefix + parsedCallsign.digit)) {
+      if (parsedCallsign && getCountry(parsedCallsign.prefix + parsedCallsign.digit)) {
         matches.push({ callsign, index: match.index });
       }
     }

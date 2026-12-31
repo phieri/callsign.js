@@ -240,6 +240,7 @@ const DEFAULT_CONFIG = {
   monospace: true,
   phonetic: true,
   search: false,
+  searchSelector: 'body',
   cssPath: DEFAULT_CSS_PATH
 };
 
@@ -367,6 +368,7 @@ function getConfig() {
       monospace: getBooleanConfigValue(dataset, 'monospace', DEFAULT_CONFIG.monospace),
       phonetic: getBooleanConfigValue(dataset, 'phonetic', DEFAULT_CONFIG.phonetic),
       search: getBooleanConfigValue(dataset, 'search', DEFAULT_CONFIG.search),
+      searchSelector: dataset.searchSelector ?? DEFAULT_CONFIG.searchSelector,
       cssPath: sanitizeCssPath(dataset.cssPath)
     };
   }
@@ -541,14 +543,38 @@ class Callsign extends HTMLElement {
   }
 
   /**
-   * Goes through the entire webpage and adds markup to untagged call signs.
+   * Adds markup to untagged call signs within the configured search scope.
    * Uses TreeWalker to safely traverse text nodes without modifying innerHTML.
    */
   static searchCallsigns() {
     if (!document.body) {
       return;
     }
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    let roots;
+    try {
+      roots = document.querySelectorAll(getConfig().searchSelector);
+    } catch (error) {
+      if (!(error instanceof DOMException) || error.name !== 'SyntaxError') {
+        throw error;
+      }
+      console.error('Invalid callsign search selector:', getConfig().searchSelector);
+      return;
+    }
+
+    for (const root of roots) {
+      if (!document.body.contains(root)) {
+        continue;
+      }
+      Callsign.searchWithin(root);
+    }
+  }
+
+  /**
+   * Searches an element and its descendants without modifying innerHTML.
+   * @param {Element} root The element to search.
+   */
+  static searchWithin(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         // Adjacent text nodes can split a single token, so scan each run once
         // from its first node rather than evaluating the individual nodes.

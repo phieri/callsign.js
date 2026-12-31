@@ -25,7 +25,10 @@ Options can be set as attributes in the `<script>` tag.
 | `data-monospace` | `true`  | Render the call sign with a monospace font. |
 | `data-phonetic`  | `true`  | Add phonetic information for screen readers and tooltips. |
 | `data-search`    | `false` | Find and mark up untagged call signs in the document. |
+| `data-search-selector` | `body` | CSS selector for the elements to search, e.g. `article`, `.log`, or `#contacts`. All matching elements within the body are searched. |
 | `data-css-path`  | `callsign.css` beside the script | Optional page-relative or absolute same-origin HTTP(S) stylesheet URL. Invalid or cross-origin overrides fall back to the default. |
+
+For example, `<script id="callsign-js" src="callsign.js" data-search="true" data-search-selector=".log" defer></script>` searches only inside elements with the `log` class. An unmatched selector searches nothing; an invalid selector reports an error and searches nothing.
 
 ## Supported call signs and dynamic content
 The parser supports a 1–3 character alphanumeric prefix, one area digit, and a 1–3 letter suffix, optionally followed by `/0`–`/9`, `/P`, `/M`, `/MM`, `/AM`, or `/QRP`. Explicit tags accept lowercase text and display it in uppercase. Unsupported formats remain visible unchanged; arbitrary text inside a tag is never truncated to a partial match.

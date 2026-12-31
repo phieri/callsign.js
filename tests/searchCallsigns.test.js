@@ -49,6 +49,26 @@ describe('Callsign.searchCallsigns with real prefix allocations', () => {
       .toBe('Whiskey One Alfa Whiskey');
   });
 
+  test('finds complete call signs and portable suffixes split across adjacent text nodes', () => {
+    document.body.append('Worked ', 'W1AW', '/P, then ', 'SM8', 'AYA.');
+    Callsign.searchCallsigns();
+
+    const calls = document.querySelectorAll('call-sign');
+    expect(Array.from(calls, (element) => element.textContent)).toEqual(['W1AW/P', 'SM8AYA']);
+    expect(calls[0].shadowRoot.querySelector('.cs-wrapper').getAttribute('aria-label'))
+      .toBe('Whiskey One Alfa Whiskey Slash Papa');
+    expect(document.body.textContent).toBe('Worked W1AW/P, then SM8AYA.');
+  });
+
+  test('leaves adjacent text nodes intact when a boundary would create a partial match', () => {
+    document.body.append('EA8/', 'W1AW', ' and ', 'W1AW', '_extra');
+    const nodes = Array.from(document.body.childNodes);
+    Callsign.searchCallsigns();
+
+    expect(document.querySelector('call-sign')).toBeNull();
+    expect(Array.from(document.body.childNodes)).toEqual(nodes);
+  });
+
   test('preserves surrounding markup, attributes, and node identity', () => {
     document.body.innerHTML = '<p id="log">Before <em title="W1AW">W1AW</em>, then K2ABC.</p>';
     const paragraph = document.querySelector('p');

@@ -71,6 +71,7 @@ describe('manual call sign parsing through the custom element', () => {
     '', ' ', 'WABC', 'W1', 'W1ABCD', 'ABCD1XYZ',
     'W,1ABC', 'W-1ABC', 'Contact W1AW today', 'W1AW!',
     'W1AW/34', 'W1AW/XYZ', 'W1AW/', '/W1AW', 'W1AW/P/3',
+    'W1ß', 'ı1AW', 'W1ſ', 'W1ﬃ', 'ſm8aya/qrp',
   ])('leaves malformed input %j unparsed rather than accepting a substring', (text) => {
     const element = renderCallsign(text);
     expect(element.shadowRoot.querySelector('.cs-wrapper')).toBeNull();

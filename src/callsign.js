@@ -549,10 +549,13 @@ class Callsign extends HTMLElement {
     }
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
-        if (shouldSkipTextNode(node)) {
+        // Adjacent text nodes can split a single token, so scan each run once
+        // from its first node rather than evaluating the individual nodes.
+        if (node.previousSibling?.nodeType === Node.TEXT_NODE ||
+            shouldSkipTextNode(node)) {
           return NodeFilter.FILTER_REJECT;
         }
-        return SEARCH_REGEX.test(node.textContent)
+        return SEARCH_REGEX.test(node.wholeText)
           ? NodeFilter.FILTER_ACCEPT
           : NodeFilter.FILTER_REJECT;
       }
@@ -566,9 +569,13 @@ class Callsign extends HTMLElement {
     }
 
     for (const node of textNodes) {
-      const text = node.textContent;
+      const text = node.wholeText;
       const matches = Callsign.findCallsigns(text);
       if (matches.length > 0) {
+        // The replacement fragment contains the entire adjacent text-node run.
+        while (node.nextSibling?.nodeType === Node.TEXT_NODE) {
+          node.nextSibling.remove();
+        }
         node.parentNode.replaceChild(buildFragmentWithCallsigns(text, matches), node);
       }
     }

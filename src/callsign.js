@@ -245,7 +245,7 @@ const DEFAULT_CONFIG = {
 };
 
 // Cache script metadata and read configuration only once.
-let scriptElement = document.currentScript;
+let scriptElement = typeof document === 'undefined' ? null : document.currentScript;
 let config = null;
 
 function getScriptElement() {
@@ -356,6 +356,24 @@ function getPhonetics(text) {
     .join(' ');
 }
 
+function isValidPrefix(prefix) {
+  return REVERSE_PREFIX_MAP.has(prefix);
+}
+
+function findCallsigns(text) {
+  const matches = [];
+  const regex = new RegExp(SEARCH_REGEX.source, 'gu');
+  let match;
+  while ((match = regex.exec(text)) !== null) {
+    const callsign = match[1];
+    const parsedCallsign = parseCallsign(callsign);
+    if (parsedCallsign && getCountry(parsedCallsign.prefix + parsedCallsign.digit)) {
+      matches.push({ callsign, index: match.index });
+    }
+  }
+  return matches;
+}
+
 function createTextSpan(className, text) {
   const element = document.createElement('span');
   element.className = className;
@@ -367,7 +385,7 @@ function createTextSpan(className, text) {
  * Custom element for rendering radio call signs with country flags and phonetic information.
  * @extends HTMLElement
  */
-class Callsign extends HTMLElement {
+class Callsign extends (typeof HTMLElement === 'undefined' ? class {} : HTMLElement) {
   constructor() {
     super();
     this.attachShadow({ mode: 'open' });
@@ -506,7 +524,7 @@ class Callsign extends HTMLElement {
    * @returns {boolean}
    */
   static isValidPrefix(prefix) {
-    return REVERSE_PREFIX_MAP.has(prefix);
+    return isValidPrefix(prefix);
   }
 
   /**
@@ -590,17 +608,7 @@ class Callsign extends HTMLElement {
    * @returns {{callsign: string, index: number}[]}
    */
   static findCallsigns(text) {
-    const matches = [];
-    const regex = new RegExp(SEARCH_REGEX.source, 'gu');
-    let match;
-    while ((match = regex.exec(text)) !== null) {
-      const callsign = match[1];
-      const parsedCallsign = parseCallsign(callsign);
-      if (parsedCallsign && getCountry(parsedCallsign.prefix + parsedCallsign.digit)) {
-        matches.push({ callsign, index: match.index });
-      }
-    }
-    return matches;
+    return findCallsigns(text);
   }
 }
 
@@ -643,12 +651,16 @@ function initialize() {
   }
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initialize);
-} else {
-  initialize();
+if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initialize);
+  } else {
+    initialize();
+  }
+
+  window.Callsign = Callsign;
 }
 
-if (typeof window !== 'undefined') {
-  window.Callsign = Callsign;
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { parseCallsign, findCallsigns, getPhonetics, getFlag, isValidPrefix, getCountry };
 }

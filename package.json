@@ -1,5 +1,22 @@
 {
+  "name": "callsign.js",
+  "version": "1.3.0",
+  "description": "Parse and highlight ITU radio call signs.",
+  "license": "MIT",
   "type": "module",
+  "main": "./src/callsign.js",
+  "exports": {
+    ".": {
+      "import": "./index.js",
+      "require": "./src/callsign.js"
+    },
+    "./src/callsign.js": "./src/callsign.js",
+    "./src/callsign.css": "./src/callsign.css"
+  },
+  "files": [
+    "index.js",
+    "src/"
+  ],
   "scripts": {
     "test": "NODE_OPTIONS=--experimental-vm-modules jest",
     "lint": "eslint src/"

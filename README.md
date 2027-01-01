@@ -4,7 +4,7 @@ This JavaScript library gives website users more ways to interact with written [
 ## Demo
 See a live example at [https://phieri.github.io/callsign.js/](https://phieri.github.io/callsign.js/)
 
-# Usage
+# Browser usage
 Upload `callsign.js` and `callsign.css` from `src/` to the same directory on your web server and include the script on the page. The library creates a shadow root for each rendered call sign and loads the stylesheet beside the script automatically unless you override it with `data-css-path`.
 
 ```html
@@ -52,6 +52,28 @@ The library exposes `window.Callsign` as a public utility class:
 
 The custom `<call-sign>` element is also registered as `call-sign`. It reparses and rerenders when its text content changes, and exposes one shadow-DOM wrapper with the stylesheet link.
 
+## Node.js usage
+
+Install the package with `npm install callsign.js`. Both ES modules and CommonJS work without a DOM:
+
+```js
+import { parseCallsign, findCallsigns, getCountry } from 'callsign.js';
+
+parseCallsign('sm8aya/qrp');
+// { raw: 'SM8AYA/QRP', prefix: 'SM', digit: '8', suffix: 'AYA', portable: '/QRP' }
+findCallsigns('Contact W1AW.');
+// [{ callsign: 'W1AW', index: 8 }]
+getCountry('SM8'); // 'SE'
+```
+
+```js
+const { parseCallsign, getPhonetics } = require('callsign.js');
+```
+
+`parseCallsign(text)` trims and normalizes a structurally valid call sign, returning the parts shown above, with an empty `portable` string when absent, or `null` for malformed text. It does not require an allocated prefix. `findCallsigns(text)` returns uppercase, whole-token matches with known country allocations; each `index` is a JavaScript UTF-16 string offset. The Node API also exports `getPhonetics`, `getFlag`, `isValidPrefix`, and `getCountry`, with the same behavior as the browser utilities above. DOM rendering and `searchCallsigns()` remain browser-only.
+
+The installed package also includes the standalone browser assets at `node_modules/callsign.js/src/callsign.js` and `node_modules/callsign.js/src/callsign.css`. Serve or copy both files together as described in browser usage.
+
 ## Customization
 You can customize the appearance by overriding the CSS custom properties on the `<call-sign>` host element. These values flow into the shadow DOM that wraps each rendered call sign:
 ```css
@@ -85,6 +107,7 @@ The current suite covers the library's core behavior in browser-like conditions:
 - auto-detection of untagged call signs in text content
 - configuration, safe selectors, protected ancestors, and repeated searches
 - custom-element rendering and shadow-DOM updates
+- Node.js ES-module and CommonJS entry points, including an isolated packed-package consumer
 
 The test files are located in the `tests/` directory.
 
